@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ruang_ujian_primary">#0E3A8A</color>
+    <color name="ruang_ujian_primary_dark">#08245B</color>
+    <color name="ruang_ujian_primary_light">#2563EB</color>
+    <color name="ruang_ujian_primary_container">#DBEAFE</color>
+    <color name="ruang_ujian_on_primary">#FFFFFF</color>
+    <color name="ruang_ujian_on_primary_container">#0A2558</color>
+
+    <color name="ruang_ujian_accent_gold">#D49B1A</color>
+    <color name="ruang_ujian_accent_gold_soft">#FEF3C7</color>
+    <color name="ruang_ujian_accent_gold_dark">#784E00</color>
+
+    <color name="ruang_ujian_background">#F4F7FC</color>
+    <color name="ruang_ujian_surface">#FFFFFF</color>
+    <color name="ruang_ujian_surface_alt">#EDF2FA</color>
+    <color name="ruang_ujian_outline">#CBD5E1</color>
+    <color name="ruang_ujian_divider">#E2E8F0</color>
+
+    <color name="ruang_ujian_text_primary">#0F172A</color>
+    <color name="ruang_ujian_text_secondary">#475569</color>
+    <color name="ruang_ujian_text_muted">#64748B</color>
+
+    <color name="ruang_ujian_success">#15803D</color>
+    <color name="ruang_ujian_success_bg">#DCFCE7</color>
+    <color name="ruang_ujian_success_border">#86EFAC</color>
+
+    <color name="ruang_ujian_warning">#B45309</color>
+    <color name="ruang_ujian_warning_bg">#FEF3C7</color>
+
+    <color name="ruang_ujian_danger">#B91C1C</color>
+    <color name="ruang_ujian_danger_bg">#FEE2E2</color>
+</resources>

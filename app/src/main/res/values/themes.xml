@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RuangUjian" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/ruang_ujian_primary</item>
+        <item name="colorPrimaryDark">@color/ruang_ujian_primary_dark</item>
+        <item name="colorOnPrimary">@color/ruang_ujian_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ruang_ujian_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ruang_ujian_on_primary_container</item>
+        <item name="colorSecondary">@color/ruang_ujian_accent_gold</item>
+        <item name="colorSecondaryContainer">@color/ruang_ujian_accent_gold_soft</item>
+        <item name="colorOnSecondaryContainer">@color/ruang_ujian_accent_gold_dark</item>
+        <item name="android:colorBackground">@color/ruang_ujian_background</item>
+        <item name="colorSurface">@color/ruang_ujian_surface</item>
+        <item name="colorOnSurface">@color/ruang_ujian_text_primary</item>
+        <item name="colorOutline">@color/ruang_ujian_outline</item>
+        <item name="android:statusBarColor">@color/ruang_ujian_primary_dark</item>
+        <item name="android:navigationBarColor">@color/ruang_ujian_surface</item>
+    </style>
+
+    <style name="Theme.RuangUjian.ExamFullscreen" parent="Theme.RuangUjian">
+        <item name="android:windowBackground">@color/ruang_ujian_primary_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

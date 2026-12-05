@@ -1,0 +1,6 @@
+{
+  "name": "Ruang Ujian",
+  "description": "Aplikasi peramban ujian aman (Ruang Ujian) berbasis WebView dengan proteksi layar penuh, kecerahan maksimum otomatis, anti-tangkapan layar, dan pembersihan cache otomatis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

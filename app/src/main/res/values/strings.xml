@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ruang Ujian</string>
+
+    <!-- Exam URL -->
+    <string name="default_exam_url">https://sites.google.com/view/cbtonlinesmkbk/untitled-page</string>
+
+    <!-- Main Screen -->
+    <string name="main_badge_secure">MODE UJIAN AMAN</string>
+    <string name="main_subtitle_hint">Pastikan perangkat siap sebelum memulai sesi ujian.</string>
+    <string name="btn_student_exam">Peserta Ujian</string>
+    <string name="cd_school_logo">Logo</string>
+    <string name="footer_credit">create by MAHIKA TECH</string>
+
+    <!-- Terms & Readiness Screen -->
+    <string name="terms_title">Syarat &amp; Ketentuan Ujian</string>
+    <string name="terms_subtitle">Lengkapi verifikasi sistem dan persetujuan tata tertib berikut sebelum memulai ujian.</string>
+    <string name="terms_section_system">Kesiapan Sistem (Otomatis)</string>
+    <string name="terms_section_rules">Tata Tertib Peserta (Wajib Disetujui)</string>
+
+    <string name="check_secure_flag_title">Proteksi Anti-Screenshot &amp; Rekam Layar</string>
+    <string name="check_secure_flag_desc">Layar ujian dilindungi FLAG_SECURE agar materi ujian tidak dapat disalin atau direkam.</string>
+
+    <string name="check_fullscreen_title">Mode Layar Penuh &amp; Kunci Navigasi</string>
+    <string name="check_fullscreen_desc">Navigasi kembali, panel notifikasi, dan penguncian layar aktif selama ujian.</string>
+
+    <string name="check_single_window_title">Mode Layar Tunggal (Non Split-Screen)</string>
+    <string name="check_single_window_desc">Aplikasi harus berjalan dalam tampilan penuh tanpa jendela terpisah.</string>
+    <string name="check_single_window_failed">Nonaktifkan mode layar terbagi (Split-Screen) terlebih dahulu.</string>
+
+    <string name="check_network_title">Koneksi Jaringan Aktif</string>
+    <string name="check_network_desc">Koneksi internet/intranet terdeteksi dan siap memuat halaman ujian.</string>
+    <string name="check_network_offline">Tidak ada koneksi jaringan terdeteksi. Aktifkan Wi-Fi atau data seluler.</string>
+    <string name="btn_recheck">Periksa Ulang</string>
+
+    <string name="check_lock_task_title">Penyematan Layar (Aplikasi Disematkan)</string>
+    <string name="check_lock_task_ready">Aplikasi telah disematkan. Panel notifikasi, navigasi, split screen, dan minimize telah dinonaktifkan.</string>
+    <string name="check_lock_task_pending">Pilih OK pada dialog penyematan layar dan Mengerti pada notifikasi Aplikasi Disematkan sebelum melanjutkan.</string>
+    <string name="check_lock_task_disabled_settings">Aktifkan fitur Penyematan Layar / Sematkan Aplikasi di Pengaturan Keamanan perangkat, lalu tekan Sematkan Layar.</string>
+    <string name="btn_pin_screen_now">Sematkan Layar</string>
+    <string name="btn_open_pin_settings">Buka Pengaturan</string>
+
+    <string name="rule_no_switch_title">Saya tidak akan berpindah aplikasi, membuka notifikasi, atau menutup paksa selama ujian.</string>
+
+    <string name="btn_continue_exam">Lanjutkan</string>
+    <string name="terms_progress_format">%1$d dari %2$d syarat terpenuhi</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_check_indicator">Status ceklis</string>
+
+    <!-- Exam WebView Screen -->
+    <string name="cd_exit_exam">Keluar dari ujian</string>
+    <string name="exam_exit_label">Keluar</string>
+    <string name="cd_web_reload">Muat ulang halaman</string>
+    <string name="cd_status_wifi">Status Wi-Fi</string>
+    <string name="cd_status_signal">Status sinyal seluler</string>
+    <string name="cd_status_battery">Status baterai</string>
+    <string name="status_wifi_on">WiFi</string>
+    <string name="status_wifi_off">Off</string>
+    <string name="status_signal_bars_format">%1$d/4</string>
+    <string name="status_signal_off">Off</string>
+    <string name="status_battery_format">%1$d%%</string>
+    <string name="exam_error_title">Halaman Ujian Gagal Dimuat</string>
+    <string name="exam_error_desc">Periksa koneksi jaringan Anda atau pastikan URL ujian tersedia.</string>
+    <string name="exam_error_not_found_title">Halaman atau File Tidak Ditemukan</string>
+    <string name="exam_error_not_found_desc">Tautan yang dibuka tidak ditemukan (404) atau sedang tidak dapat diakses. Anda dapat memuat ulang atau kembali ke halaman awal ujian.</string>
+    <string name="btn_retry">Muat Ulang</string>
+    <string name="btn_error_go_back">Kembali</string>
+    <string name="btn_error_home">Halaman Awal Ujian</string>
+
+    <!-- Honesty Notification -->
+    <string name="msg_keep_honesty">Jagalah kejujuran</string>
+    <string name="split_screen_blocked_title">Mode Split-Screen / Layar Mengambang Diblokir</string>
+    <string name="split_screen_blocked_desc">Layar terbagi atau jendela mengambang tidak diizinkan saat ujian berlangsung. Kembalikan ke tampilan layar penuh untuk melanjutkan.</string>
+    <string name="btn_resume_exam">Lanjutkan Ujian</string>
+    <string name="pinning_dialog_title">Aktifkan Kunci Layar Penuh</string>
+    <string name="pinning_dialog_message">Untuk menonaktifkan panel notifikasi, tombol Home, Recent Apps, dan minimize secara penuh di sistem Android, aktifkan fitur Sematkan Aplikasi (App Pinning) pada Pengaturan Keamanan perangkat.</string>
+    <string name="btn_open_security_settings">Buka Pengaturan</string>
+    <string name="btn_continue_standard_lock">Lanjutkan</string>
+
+    <!-- Exit PIN Dialog -->
+    <string name="dialog_exit_pin_title">Konfirmasi Keluar Ujian</string>
+    <string name="dialog_exit_pin_subtitle">Masukkan PIN keluar untuk mengakhiri sesi ujian dan membersihkan cache.</string>
+    <string name="hint_exit_pin">PIN Keluar</string>
+    <string name="error_pin_empty">PIN tidak boleh kosong.</string>
+    <string name="error_exit_pin_wrong">PIN keluar salah. Sesi ujian tetap terkunci.</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="btn_exit_confirm">Keluar &amp; Bersihkan</string>
+
+    <!-- Exam Completed Notification Dialog -->
+    <string name="exam_completed_badge">UJIAN SELESAI</string>
+    <string name="exam_completed_title">Selamat, Anda telah menyelesaikan ujian.</string>
+    <string name="exam_completed_subtitle">Sesi ujian telah ditutup dengan aman dan seluruh cache peramban telah dibersihkan otomatis.</string>
+    <string name="btn_exam_completed_ok">Kembali ke Beranda</string>
+
+    <!-- Camera & File Upload -->
+    <string name="upload_chooser_title">Pilih Sumber Upload</string>
+    <string name="upload_option_camera">Ambil Foto (Kamera)</string>
+    <string name="upload_option_gallery">Pilih Foto dari Galeri</string>
+    <string name="upload_option_document">Pilih File / Dokumen</string>
+    <string name="camera_permission_denied">Izin kamera ditolak. Aktifkan izin kamera untuk menggunakan fitur ini.</string>
+    <string name="camera_unavailable">Kamera tidak tersedia pada perangkat ini.</string>
+    <string name="file_picker_unavailable">Tidak dapat membuka pemilih file atau galeri pada perangkat ini.</string>
+</resources>
