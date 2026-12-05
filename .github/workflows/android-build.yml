@@ -1,115 +1,41 @@
-name: Build Android APK & AAB
+name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build Ruang Ujian
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout kode
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
           java-version: '21'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK Licenses
-        run: |
-          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          fi
+          distribution: 'temurin'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Restore debug keystore for Debug APK build
-        run: |
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
-          fi
-
       - name: Build Debug APK
         run: |
-          ./gradlew assembleDebug --no-daemon \
-            -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2
-
-      - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruang-ujian-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
-      - name: Check Release signing secrets
-        id: check_release
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Release secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) belum diisi. Hanya Debug APK yang dibuat."
+          if [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || true
           fi
+          if [ ! -s debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
-      - name: Decode and validate Release Keystore
-        if: steps.check_release.outputs.ready == 'true'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          printf '%s\n' "$KEYSTORE_BASE64" | grep -v '^-----' | tr -d '\n\r ' | base64 -d > "${{ github.workspace }}/my-upload-key.jks"
-          keytool -list \
-            -keystore "${{ github.workspace }}/my-upload-key.jks" \
-            -storepass "$STORE_PASSWORD" \
-            -alias upload >/dev/null
-
-      - name: Build Release APK & AAB
-        if: steps.check_release.outputs.ready == 'true'
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          ./gradlew assembleRelease bundleRelease --no-daemon \
-            -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2
-
-      - name: Clean up Release Keystore
-        if: always() && steps.check_release.outputs.ready == 'true'
-        run: rm -f "${{ github.workspace }}/my-upload-key.jks"
-
-      - name: Upload Release APK artifact
-        if: steps.check_release.outputs.ready == 'true'
+      - name: Upload APK ke Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ruang-ujian-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-      - name: Upload Release AAB artifact (Google Play)
-        if: steps.check_release.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruang-ujian-release-aab
-          path: app/build/outputs/bundle/release/*.aab
+          name: ExamPro-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
