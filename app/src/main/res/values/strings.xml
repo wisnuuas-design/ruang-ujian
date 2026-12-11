@@ -15,10 +15,13 @@
     <string name="qr_iphone_seb_required">Wajib Menggunakan SEB</string>
     <string name="qr_iphone_desc">Pindai QR untuk membuka ujian melalui Safe Exam Browser.</string>
     <string name="qr_iphone_tap_zoom">Ketuk untuk perbesar QR</string>
+    <string name="qr_iphone_tap_retry">Ketuk untuk muat ulang</string>
+    <string name="qr_iphone_source_url">https://sites.google.com/view/qrcode-iphone/halaman-muka</string>
     <string name="qr_iphone_dialog_title">QR Code Ujian iPhone</string>
     <string name="qr_iphone_dialog_desc">Arahkan kamera iPhone ke QR Code ini dan pastikan ujian dibuka melalui Safe Exam Browser (SEB).</string>
     <string name="qr_iphone_url_caption">sites.google.com/view/qrcode-iphone/halaman-muka</string>
     <string name="cd_qr_iphone_seb">QR Code ujian khusus iPhone wajib Safe Exam Browser</string>
+    <string name="btn_refresh_qr">Perbarui QR</string>
     <string name="btn_close">Tutup</string>
     <string name="footer_credit">create by MAHIKA TECH</string>
 

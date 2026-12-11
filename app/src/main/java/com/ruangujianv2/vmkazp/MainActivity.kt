@@ -1,20 +1,26 @@
 package com.ruangujianv2.vmkazp
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ruangujianv2.vmkazp.data.ExamConfigManager
 import com.ruangujianv2.vmkazp.databinding.ActivityMainBinding
 import com.ruangujianv2.vmkazp.databinding.DialogExamCompletedBinding
 import com.ruangujianv2.vmkazp.databinding.DialogQrIphoneBinding
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.ruangujianv2.vmkazp.util.GoogleSiteQrFetcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -22,6 +28,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var configManager: ExamConfigManager
     private var completionDialog: AlertDialog? = null
     private var qrDialog: AlertDialog? = null
+    private var qrDialogBinding: DialogQrIphoneBinding? = null
+    private var loadedQrBitmap: Bitmap? = null
+    private var qrFetchJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +44,12 @@ class MainActivity : AppCompatActivity() {
         bindConfigData()
         setupListeners()
         handleExamCompletionIntent(intent)
+        loadCachedQrThenRefresh()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshIphoneQrFromGoogleSite()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -44,10 +59,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        qrFetchJob?.cancel()
+        qrFetchJob = null
         completionDialog?.dismiss()
         completionDialog = null
         qrDialog?.dismiss()
         qrDialog = null
+        qrDialogBinding = null
         super.onDestroy()
     }
 
@@ -83,7 +101,68 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, TermsActivity::class.java))
         }
         binding.cardIphoneQr.setOnClickListener {
-            showIphoneQrDialog()
+            if (loadedQrBitmap != null) {
+                showIphoneQrDialog()
+            } else {
+                refreshIphoneQrFromGoogleSite(forceShowLoading = true)
+            }
+        }
+    }
+
+    private fun loadCachedQrThenRefresh() {
+        lifecycleScope.launch {
+            val cached = GoogleSiteQrFetcher.loadCachedQr(applicationContext)
+            if (cached != null && loadedQrBitmap == null) {
+                loadedQrBitmap = cached
+                renderQrState(isLoading = false)
+            }
+        }
+    }
+
+    private fun refreshIphoneQrFromGoogleSite(forceShowLoading: Boolean = false) {
+        qrFetchJob?.cancel()
+        if (forceShowLoading || loadedQrBitmap == null) {
+            renderQrState(isLoading = true)
+        }
+        val sourceUrl = getString(R.string.qr_iphone_source_url)
+        qrFetchJob = lifecycleScope.launch {
+            val freshBitmap = GoogleSiteQrFetcher.fetchLatestQr(applicationContext, sourceUrl)
+            if (freshBitmap != null) {
+                loadedQrBitmap = freshBitmap
+            }
+            renderQrState(isLoading = false)
+        }
+    }
+
+    private fun renderQrState(isLoading: Boolean) {
+        val bitmap = loadedQrBitmap
+        when {
+            bitmap != null -> {
+                binding.ivIphoneQrCode.setImageBitmap(bitmap)
+                binding.ivIphoneQrCode.visibility = View.VISIBLE
+                binding.pbIphoneQrLoading.visibility = View.GONE
+                binding.layoutIphoneQrEmpty.visibility = View.GONE
+
+                qrDialogBinding?.let { dialogBinding ->
+                    dialogBinding.ivQrEnlarged.setImageBitmap(bitmap)
+                    dialogBinding.ivQrEnlarged.visibility = View.VISIBLE
+                    dialogBinding.pbQrDialogLoading.visibility = if (isLoading) View.VISIBLE else View.GONE
+                }
+            }
+            isLoading -> {
+                binding.ivIphoneQrCode.visibility = View.INVISIBLE
+                binding.pbIphoneQrLoading.visibility = View.VISIBLE
+                binding.layoutIphoneQrEmpty.visibility = View.GONE
+
+                qrDialogBinding?.pbQrDialogLoading?.visibility = View.VISIBLE
+            }
+            else -> {
+                binding.ivIphoneQrCode.visibility = View.INVISIBLE
+                binding.pbIphoneQrLoading.visibility = View.GONE
+                binding.layoutIphoneQrEmpty.visibility = View.VISIBLE
+
+                qrDialogBinding?.pbQrDialogLoading?.visibility = View.GONE
+            }
         }
     }
 
@@ -116,9 +195,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun showIphoneQrDialog() {
         if (isFinishing || isDestroyed) return
+        val bitmap = loadedQrBitmap ?: return
         qrDialog?.dismiss()
 
         val dialogBinding = DialogQrIphoneBinding.inflate(LayoutInflater.from(this))
+        dialogBinding.ivQrEnlarged.setImageBitmap(bitmap)
+        dialogBinding.pbQrDialogLoading.visibility = View.GONE
+
         val dialog = MaterialAlertDialogBuilder(this)
             .setView(dialogBinding.root)
             .setCancelable(true)
@@ -126,10 +209,21 @@ class MainActivity : AppCompatActivity() {
 
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
+        dialogBinding.btnRefreshQrDialog.setOnClickListener {
+            dialogBinding.pbQrDialogLoading.visibility = View.VISIBLE
+            refreshIphoneQrFromGoogleSite()
+        }
         dialogBinding.btnCloseQrDialog.setOnClickListener {
             dialog.dismiss()
         }
+        dialog.setOnDismissListener {
+            if (qrDialog === dialog) {
+                qrDialog = null
+                qrDialogBinding = null
+            }
+        }
 
+        qrDialogBinding = dialogBinding
         qrDialog = dialog
         dialog.show()
     }
