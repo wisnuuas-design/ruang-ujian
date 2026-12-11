@@ -60,11 +60,22 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+          K_OK="KOSONG"; [ -n "${KEYSTORE_BASE64:-}" ] && K_OK="TERISI"
+          S_OK="KOSONG"; [ -n "${STORE_PASSWORD:-}" ] && S_OK="TERISI"
+          P_OK="KOSONG"; [ -n "${KEY_PASSWORD:-}" ] && P_OK="TERISI"
+          echo "Status Secrets -> KEYSTORE_BASE64: $K_OK | STORE_PASSWORD: $S_OK | KEY_PASSWORD: $P_OK"
+          if [ "$K_OK" = "TERISI" ] && [ "$S_OK" = "TERISI" ] && [ "$P_OK" = "TERISI" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Release secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) belum lengkap. Melewati build Release APK & AAB." >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "### Build Release APK & AAB dilewati karena Repository Secrets belum lengkap:"
+              echo "- KEYSTORE_BASE64: **$K_OK**"
+              echo "- STORE_PASSWORD: **$S_OK**"
+              echo "- KEY_PASSWORD: **$P_OK**"
+              echo ""
+              echo "Pastikan ketiganya diisi di **Settings -> Secrets and variables -> Actions -> Repository secrets**."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Decode and validate Release Keystore
