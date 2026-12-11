@@ -584,6 +584,8 @@ class ExamWebViewActivity : AppCompatActivity() {
             builtInZoomControls = true
             displayZoomControls = false
             allowFileAccess = false
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
             allowContentAccess = true
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(true)
