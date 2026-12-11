@@ -29,7 +29,7 @@ class ExampleRobolectricTest {
         val config = manager.getConfig()
 
         assertEquals(
-            "https://sites.google.com/view/cbt-sekolah-kita/untitled-page",
+            "https://mahika.mitraweb.it/cbt_sekolah/",
             config.examUrl
         )
         assertEquals("123456", config.exitPin)

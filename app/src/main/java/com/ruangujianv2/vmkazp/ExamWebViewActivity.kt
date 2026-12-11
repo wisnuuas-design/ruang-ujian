@@ -1323,7 +1323,7 @@ class ExamWebViewActivity : AppCompatActivity() {
         private const val HONESTY_BANNER_DURATION_MS = 2500L
         private const val LOCK_CHECK_INTERVAL_MS = 250L
         private const val LOCK_TASK_PROMPT_GRACE_MS = 3000L
-        private const val LAYOUT_INSPECT_DELAY_MS = 350L
+        private const val LAYOUT_INSPECT_DELAY_MS = 500L
         private const val MAX_HIDDEN_TABS = 10
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

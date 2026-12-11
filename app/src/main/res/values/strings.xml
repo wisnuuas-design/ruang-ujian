@@ -3,7 +3,7 @@
     <string name="app_name">Ruang Ujian</string>
 
     <!-- Exam URL -->
-    <string name="default_exam_url">https://sites.google.com/view/cbt-sekolah-kita/untitled-page</string>
+    <string name="default_exam_url">https://mahika.mitraweb.it/cbt_sekolah/</string>
 
     <!-- Main Screen -->
     <string name="main_badge_secure">MODE UJIAN AMAN</string>
