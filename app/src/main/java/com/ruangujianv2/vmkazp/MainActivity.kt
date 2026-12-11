@@ -120,9 +120,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scheduleWebViewEngineWarmup() {
+        val examUrl = configManager.getConfig().examUrl
         Looper.myQueue().addIdleHandler {
             if (!isFinishing && !isDestroyed) {
-                ExamWebViewWarmup.warmEngine(applicationContext)
+                ExamWebViewWarmup.preloadExamPage(applicationContext, examUrl)
             }
             false
         }

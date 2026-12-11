@@ -72,6 +72,8 @@
     <string name="status_signal_bars_format">%1$d/4</string>
     <string name="status_signal_off">Off</string>
     <string name="status_battery_format">%1$d%%</string>
+    <string name="exam_loading_title">Menyiapkan Halaman Ujian</string>
+    <string name="exam_loading_desc">Mohon tunggu sebentar, sedang memuat tampilan login ujian...</string>
     <string name="exam_error_title">Halaman Ujian Gagal Dimuat</string>
     <string name="exam_error_desc">Periksa koneksi jaringan Anda atau pastikan URL ujian tersedia.</string>
     <string name="exam_error_not_found_title">Halaman atau File Tidak Ditemukan</string>

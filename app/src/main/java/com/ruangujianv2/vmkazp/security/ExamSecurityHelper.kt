@@ -232,7 +232,7 @@ object ExamSecurityHelper {
             stopLoading()
             clearHistory()
             clearFormData()
-            clearCache(true)
+            clearCache(false)
             clearSslPreferences()
             loadUrl("about:blank")
         }
@@ -260,20 +260,9 @@ object ExamSecurityHelper {
         }
 
         try {
-            val webViewCacheDir = File(context.cacheDir, "WebView")
-            if (webViewCacheDir.exists()) {
-                webViewCacheDir.deleteRecursively()
-            }
-            val chromiumCacheDir = File(context.cacheDir, "org.chromium.android_webview")
-            if (chromiumCacheDir.exists()) {
-                chromiumCacheDir.deleteRecursively()
-            }
             val appWebViewDir = context.getDir("webview", Context.MODE_PRIVATE)
             if (appWebViewDir.exists()) {
                 appWebViewDir.deleteRecursively()
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                File(context.codeCacheDir, "WebView").deleteRecursively()
             }
             val cameraUploadsDir = File(context.cacheDir, "camera_uploads")
             if (cameraUploadsDir.exists()) {

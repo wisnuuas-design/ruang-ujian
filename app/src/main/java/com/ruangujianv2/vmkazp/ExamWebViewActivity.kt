@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -49,6 +50,7 @@ import com.ruangujianv2.vmkazp.security.ExamSecurityHelper
 import com.ruangujianv2.vmkazp.util.DeviceStatusHelper
 import com.ruangujianv2.vmkazp.util.DeviceStatusSnapshot
 import com.ruangujianv2.vmkazp.util.ExamWebViewWarmup
+import com.ruangujianv2.vmkazp.util.StaticWebAssetCache
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 
@@ -81,6 +83,7 @@ class ExamWebViewActivity : AppCompatActivity() {
     private var defaultMobileUserAgent: String? = null
     private val autoAdaptedUrls = mutableSetOf<String>()
     private var pendingLayoutInspectRunnable: Runnable? = null
+    private var hasLoadedInitialExamPage = false
 
     private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraPhotoUri: Uri? = null
@@ -228,7 +231,6 @@ class ExamWebViewActivity : AppCompatActivity() {
             onSystemBarPullAttempt = { notifyKeepHonesty(showBannerNow = true) }
         )
 
-        ExamWebViewWarmup.onExamActivityStarted()
         setupCutoutSafeTopBarInsets()
         setupReloadTouchDelegate()
         setupBackNavigationLock()
@@ -236,7 +238,9 @@ class ExamWebViewActivity : AppCompatActivity() {
         setupListeners()
         updateSecurityBlockerOverlay()
 
-        loadExamPage()
+        if (!hasLoadedInitialExamPage) {
+            loadExamPage()
+        }
     }
 
     override fun onStart() {
@@ -370,6 +374,7 @@ class ExamWebViewActivity : AppCompatActivity() {
         if (!isChangingConfigurations) {
             ExamSecurityHelper.stopLockTaskSafely(this)
             webViewTabs.toList().forEach { tab ->
+                ExamWebViewWarmup.resetWebViewContextToApp(tab, this)
                 ExamSecurityHelper.clearWebViewSessionData(this, tab)
                 (tab.parent as? ViewGroup)?.removeView(tab)
                 tab.destroy()
@@ -569,10 +574,38 @@ class ExamWebViewActivity : AppCompatActivity() {
     }
 
     private fun setupWebView() {
+        val examUrl = configManager.getConfig().examUrl.trim()
+        val preloaded = ExamWebViewWarmup.takePreloadedWebView(this, examUrl)
         webViewTabs.clear()
-        webViewTabs.add(binding.examWebView)
-        activeTabIndex = 0
-        configureWebView(binding.examWebView)
+        if (preloaded != null) {
+            val preloadedView = preloaded.webView
+            binding.examWebViewContainer.removeView(binding.examWebView)
+            binding.examWebView.destroy()
+            preloadedView.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            binding.examWebViewContainer.addView(preloadedView)
+            webViewTabs.add(preloadedView)
+            activeTabIndex = 0
+            configureWebView(preloadedView)
+            hasLoadedInitialExamPage = true
+
+            if (preloaded.isFinished) {
+                binding.layoutWebLoading.visibility = View.GONE
+                binding.webProgressBar.visibility = View.GONE
+                if (isLiteMode && (examUrl.startsWith("http://") || examUrl.startsWith("https://"))) {
+                    scheduleLiteLayoutInspection(preloadedView, examUrl)
+                }
+            } else {
+                binding.layoutWebLoading.visibility = View.VISIBLE
+            }
+        } else {
+            webViewTabs.add(binding.examWebView)
+            activeTabIndex = 0
+            configureWebView(binding.examWebView)
+            binding.layoutWebLoading.visibility = View.VISIBLE
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -617,8 +650,6 @@ class ExamWebViewActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView(webView: WebView) {
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-
         try {
             val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
@@ -638,6 +669,9 @@ class ExamWebViewActivity : AppCompatActivity() {
                     binding.webProgressBar.progress = newProgress
                 } else {
                     binding.webProgressBar.visibility = View.GONE
+                    if (newProgress >= 100) {
+                        binding.layoutWebLoading.visibility = View.GONE
+                    }
                 }
             }
 
@@ -694,6 +728,13 @@ class ExamWebViewActivity : AppCompatActivity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                return StaticWebAssetCache.interceptIfEligible(applicationContext, request)
+            }
+
             @Deprecated("Deprecated in Java")
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 return handleUrlNavigation(view, url)
@@ -789,7 +830,7 @@ class ExamWebViewActivity : AppCompatActivity() {
                 }
                 if (view == activeWebView()) {
                     binding.webProgressBar.visibility = View.GONE
-                    ExamWebViewWarmup.release()
+                    binding.layoutWebLoading.visibility = View.GONE
                     val finishedUrl = url?.trim().orEmpty()
                     if (isLiteMode &&
                         (finishedUrl.startsWith("http://") || finishedUrl.startsWith("https://"))
@@ -797,6 +838,17 @@ class ExamWebViewActivity : AppCompatActivity() {
                         scheduleLiteLayoutInspection(view, finishedUrl)
                     }
                 }
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?
+            ): Boolean {
+                if (view == null || isFinishing || isDestroyed) return true
+                if (view == activeWebView()) {
+                    showWebErrorOverlay(isNotFound = false)
+                }
+                return true
             }
         }
     }
@@ -1117,6 +1169,7 @@ class ExamWebViewActivity : AppCompatActivity() {
     }
 
     private fun showWebErrorOverlay(isNotFound: Boolean) {
+        binding.layoutWebLoading.visibility = View.GONE
         if (isNotFound) {
             binding.tvWebErrorTitle.setText(R.string.exam_error_not_found_title)
             binding.tvWebErrorDesc.setText(R.string.exam_error_not_found_desc)
@@ -1141,6 +1194,7 @@ class ExamWebViewActivity : AppCompatActivity() {
 
     private fun reloadActiveWebView() {
         binding.layoutWebError.visibility = View.GONE
+        binding.layoutWebLoading.visibility = View.VISIBLE
         val current = activeWebView()
         val currentUrl = current.url?.trim()
         if (currentUrl.isNullOrBlank() || currentUrl == "about:blank") {
@@ -1316,6 +1370,7 @@ class ExamWebViewActivity : AppCompatActivity() {
         ExamWebViewWarmup.release()
         ExamSecurityHelper.stopLockTaskSafely(this)
         webViewTabs.toList().forEach { tab ->
+            ExamWebViewWarmup.resetWebViewContextToApp(tab, this)
             ExamSecurityHelper.clearWebViewSessionData(this, tab)
         }
 
@@ -1341,19 +1396,19 @@ class ExamWebViewActivity : AppCompatActivity() {
                 try {
                     var vw = window.innerWidth || document.documentElement.clientWidth || 0;
                     if (vw <= 0) return 'ok';
-                    var sw = Math.max(
-                        document.documentElement ? document.documentElement.scrollWidth : 0,
-                        document.body ? document.body.scrollWidth : 0
-                    );
-                    if (sw > vw + 16) return 'overflow';
+                    var sw = document.documentElement ? document.documentElement.scrollWidth : 0;
+                    if (sw > vw + 24) return 'overflow';
 
                     var imgs = document.querySelectorAll('img');
                     for (var i = 0; i < imgs.length; i++) {
                         var img = imgs[i];
+                        var imgStyle = window.getComputedStyle(img);
+                        if (imgStyle && (imgStyle.visibility === 'hidden' || imgStyle.display === 'none' || imgStyle.opacity === '0')) continue;
                         var rect = img.getBoundingClientRect();
                         if (rect.width <= 0 || rect.height <= 0) continue;
+                        if (rect.left >= vw || rect.right <= 0) continue;
                         var isSmall = img.naturalWidth > 0 && img.naturalWidth <= 160 && rect.width <= 160;
-                        if (rect.right > vw + 6 || rect.left < -6) {
+                        if (rect.right > vw + 12 || rect.left < -12) {
                             return 'clipped';
                         }
                         if (!isSmall) {
@@ -1362,7 +1417,7 @@ class ExamWebViewActivity : AppCompatActivity() {
                                 var style = window.getComputedStyle(p);
                                 if (style && (style.overflowX === 'hidden' || style.overflowX === 'clip')) {
                                     var pr = p.getBoundingClientRect();
-                                    if (rect.right > pr.right + 6 || rect.left < pr.left - 6 || p.scrollWidth > p.clientWidth + 12) {
+                                    if (rect.right > pr.right + 8 || rect.left < pr.left - 8 || p.scrollWidth > p.clientWidth + 16) {
                                         return 'clipped';
                                     }
                                 }
@@ -1373,7 +1428,7 @@ class ExamWebViewActivity : AppCompatActivity() {
                     var frames = document.querySelectorAll('iframe');
                     for (var j = 0; j < frames.length; j++) {
                         var fr = frames[j].getBoundingClientRect();
-                        if (fr.width > 0 && fr.height > 0 && (fr.right > vw + 8 || fr.left < -8)) {
+                        if (fr.width > 0 && fr.height > 0 && fr.left < vw && fr.right > 0 && (fr.right > vw + 12 || fr.left < -12)) {
                             return 'overflow';
                         }
                     }
