@@ -48,6 +48,7 @@ import com.ruangujianv2.vmkazp.databinding.DialogPinInputBinding
 import com.ruangujianv2.vmkazp.security.ExamSecurityHelper
 import com.ruangujianv2.vmkazp.util.DeviceStatusHelper
 import com.ruangujianv2.vmkazp.util.DeviceStatusSnapshot
+import com.ruangujianv2.vmkazp.util.ExamWebViewWarmup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 
@@ -197,7 +198,9 @@ class ExamWebViewActivity : AppCompatActivity() {
             }
 
             if (!isInternalDialogShowing && !isLaunchingExternalFlow) {
-                if (!ExamSecurityHelper.isKeyboardVisible(this@ExamWebViewActivity)) {
+                if (!ExamSecurityHelper.isKeyboardVisible(this@ExamWebViewActivity) &&
+                    ExamSecurityHelper.areSystemBarsVisible(this@ExamWebViewActivity)
+                ) {
                     ExamSecurityHelper.enableImmersiveFullscreen(this@ExamWebViewActivity)
                 }
                 ExamSecurityHelper.setMaxScreenBrightness(this@ExamWebViewActivity)
@@ -225,6 +228,7 @@ class ExamWebViewActivity : AppCompatActivity() {
             onSystemBarPullAttempt = { notifyKeepHonesty(showBannerNow = true) }
         )
 
+        ExamWebViewWarmup.onExamActivityStarted()
         setupCutoutSafeTopBarInsets()
         setupReloadTouchDelegate()
         setupBackNavigationLock()
@@ -409,16 +413,19 @@ class ExamWebViewActivity : AppCompatActivity() {
 
     private fun updateSecurityBlockerOverlay() {
         val isSingleWindow = ExamSecurityHelper.isSingleWindowMode(this)
+        val containerVis = if (isSingleWindow) View.VISIBLE else View.INVISIBLE
+        val blockerVis = if (isSingleWindow) View.GONE else View.VISIBLE
 
-        if (!isSingleWindow) {
-            binding.examWebViewContainer.visibility = View.INVISIBLE
-            binding.layoutSplitScreenBlocker.visibility = View.VISIBLE
-            binding.tvBlockerTitle.setText(R.string.split_screen_blocked_title)
-            binding.tvBlockerDesc.setText(R.string.split_screen_blocked_desc)
-            binding.btnResumeFromBlocker.visibility = View.GONE
-        } else {
-            binding.examWebViewContainer.visibility = View.VISIBLE
-            binding.layoutSplitScreenBlocker.visibility = View.GONE
+        if (binding.examWebViewContainer.visibility != containerVis) {
+            binding.examWebViewContainer.visibility = containerVis
+        }
+        if (binding.layoutSplitScreenBlocker.visibility != blockerVis) {
+            binding.layoutSplitScreenBlocker.visibility = blockerVis
+            if (!isSingleWindow) {
+                binding.tvBlockerTitle.setText(R.string.split_screen_blocked_title)
+                binding.tvBlockerDesc.setText(R.string.split_screen_blocked_desc)
+                binding.btnResumeFromBlocker.visibility = View.GONE
+            }
         }
     }
 
@@ -782,6 +789,7 @@ class ExamWebViewActivity : AppCompatActivity() {
                 }
                 if (view == activeWebView()) {
                     binding.webProgressBar.visibility = View.GONE
+                    ExamWebViewWarmup.release()
                     val finishedUrl = url?.trim().orEmpty()
                     if (isLiteMode &&
                         (finishedUrl.startsWith("http://") || finishedUrl.startsWith("https://"))
@@ -1305,6 +1313,7 @@ class ExamWebViewActivity : AppCompatActivity() {
     private fun finishExamAndClearCache() {
         mainHandler.removeCallbacksAndMessages(null)
         deliverFileChooserResult(null)
+        ExamWebViewWarmup.release()
         ExamSecurityHelper.stopLockTaskSafely(this)
         webViewTabs.toList().forEach { tab ->
             ExamSecurityHelper.clearWebViewSessionData(this, tab)
@@ -1321,7 +1330,7 @@ class ExamWebViewActivity : AppCompatActivity() {
     companion object {
         private const val HONESTY_DEBOUNCE_MS = 1000L
         private const val HONESTY_BANNER_DURATION_MS = 2500L
-        private const val LOCK_CHECK_INTERVAL_MS = 250L
+        private const val LOCK_CHECK_INTERVAL_MS = 500L
         private const val LOCK_TASK_PROMPT_GRACE_MS = 3000L
         private const val LAYOUT_INSPECT_DELAY_MS = 500L
         private const val MAX_HIDDEN_TABS = 10

@@ -47,9 +47,13 @@ object ExamSecurityHelper {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val lp = window.attributes
-            lp.layoutInDisplayCutoutMode =
+            if (lp.layoutInDisplayCutoutMode !=
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            window.attributes = lp
+            ) {
+                lp.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                window.attributes = lp
+            }
         }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -59,7 +63,7 @@ object ExamSecurityHelper {
         controller.hide(WindowInsetsCompat.Type.systemBars())
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            window.decorView.systemUiVisibility = (
+            val desiredFlags = (
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                     or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -67,7 +71,16 @@ object ExamSecurityHelper {
                     or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                     or View.SYSTEM_UI_FLAG_FULLSCREEN
                 )
+            if (window.decorView.systemUiVisibility != desiredFlags) {
+                window.decorView.systemUiVisibility = desiredFlags
+            }
         }
+    }
+
+    fun areSystemBarsVisible(activity: Activity): Boolean {
+        val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return true
+        return insets.isVisible(WindowInsetsCompat.Type.statusBars()) ||
+            insets.isVisible(WindowInsetsCompat.Type.navigationBars())
     }
 
     fun isKeyboardVisible(activity: Activity): Boolean {

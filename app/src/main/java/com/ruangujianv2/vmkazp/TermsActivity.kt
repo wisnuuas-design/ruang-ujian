@@ -14,8 +14,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.ruangujianv2.vmkazp.data.ExamConfigManager
 import com.ruangujianv2.vmkazp.databinding.ActivityTermsBinding
 import com.ruangujianv2.vmkazp.security.ExamSecurityHelper
+import com.ruangujianv2.vmkazp.util.ExamWebViewWarmup
 
 class TermsActivity : AppCompatActivity() {
 
@@ -58,6 +60,17 @@ class TermsActivity : AppCompatActivity() {
         setupBackNavigation()
         setupListeners()
         refreshSystemChecks()
+        scheduleExamPagePreload()
+    }
+
+    private fun scheduleExamPagePreload() {
+        val examUrl = ExamConfigManager(this).getConfig().examUrl
+        Looper.myQueue().addIdleHandler {
+            if (!isFinishing && !isDestroyed && !isLaunchingExam) {
+                ExamWebViewWarmup.preloadExamPage(applicationContext, examUrl)
+            }
+            false
+        }
     }
 
     override fun onResume() {

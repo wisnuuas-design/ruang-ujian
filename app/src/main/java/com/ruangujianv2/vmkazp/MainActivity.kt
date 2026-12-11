@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.os.Looper
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import androidx.appcompat.app.AlertDialog
@@ -18,6 +20,7 @@ import com.ruangujianv2.vmkazp.data.ExamConfigManager
 import com.ruangujianv2.vmkazp.databinding.ActivityMainBinding
 import com.ruangujianv2.vmkazp.databinding.DialogExamCompletedBinding
 import com.ruangujianv2.vmkazp.databinding.DialogQrIphoneBinding
+import com.ruangujianv2.vmkazp.util.ExamWebViewWarmup
 import com.ruangujianv2.vmkazp.util.GoogleSiteQrFetcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -31,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private var qrDialogBinding: DialogQrIphoneBinding? = null
     private var loadedQrBitmap: Bitmap? = null
     private var qrFetchJob: Job? = null
+    private var lastQrFetchSuccessMs = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,12 +48,18 @@ class MainActivity : AppCompatActivity() {
         bindConfigData()
         setupListeners()
         handleExamCompletionIntent(intent)
-        loadCachedQrThenRefresh()
+        scheduleWebViewEngineWarmup()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshIphoneQrFromGoogleSite()
+        loadCachedThenRefreshQrIfNeeded()
+    }
+
+    override fun onPause() {
+        qrFetchJob?.cancel()
+        qrFetchJob = null
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -109,13 +119,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadCachedQrThenRefresh() {
-        lifecycleScope.launch {
-            val cached = GoogleSiteQrFetcher.loadCachedQr(applicationContext)
-            if (cached != null && loadedQrBitmap == null) {
-                loadedQrBitmap = cached
-                renderQrState(isLoading = false)
+    private fun scheduleWebViewEngineWarmup() {
+        Looper.myQueue().addIdleHandler {
+            if (!isFinishing && !isDestroyed) {
+                ExamWebViewWarmup.warmEngine(applicationContext)
             }
+            false
+        }
+    }
+
+    private fun loadCachedThenRefreshQrIfNeeded() {
+        val now = SystemClock.elapsedRealtime()
+        val recentlyFetched = loadedQrBitmap != null && (now - lastQrFetchSuccessMs) < QR_REFRESH_COOLDOWN_MS
+        if (recentlyFetched) return
+
+        qrFetchJob?.cancel()
+        qrFetchJob = lifecycleScope.launch {
+            if (loadedQrBitmap == null) {
+                val cached = GoogleSiteQrFetcher.loadCachedQr(applicationContext)
+                if (cached != null) {
+                    loadedQrBitmap = cached
+                    renderQrState(isLoading = false)
+                } else {
+                    renderQrState(isLoading = true)
+                }
+            }
+            val sourceUrl = getString(R.string.qr_iphone_source_url)
+            val freshBitmap = GoogleSiteQrFetcher.fetchLatestQr(applicationContext, sourceUrl)
+            if (freshBitmap != null) {
+                loadedQrBitmap = freshBitmap
+                lastQrFetchSuccessMs = SystemClock.elapsedRealtime()
+            }
+            renderQrState(isLoading = false)
         }
     }
 
@@ -129,6 +164,7 @@ class MainActivity : AppCompatActivity() {
             val freshBitmap = GoogleSiteQrFetcher.fetchLatestQr(applicationContext, sourceUrl)
             if (freshBitmap != null) {
                 loadedQrBitmap = freshBitmap
+                lastQrFetchSuccessMs = SystemClock.elapsedRealtime()
             }
             renderQrState(isLoading = false)
         }
@@ -230,5 +266,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_EXAM_COMPLETED = "extra_exam_completed"
+        private const val QR_REFRESH_COOLDOWN_MS = 30_000L
     }
 }

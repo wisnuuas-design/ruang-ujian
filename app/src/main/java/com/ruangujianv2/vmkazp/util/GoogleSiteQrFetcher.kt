@@ -17,7 +17,7 @@ object GoogleSiteQrFetcher {
     private const val READ_TIMEOUT_MS = 10_000
     private const val MAX_HTML_BYTES = 2 * 1024 * 1024
     private const val MAX_IMAGE_BYTES = 5 * 1024 * 1024
-    private const val MAX_DECODE_DIMENSION = 1024
+    private const val MAX_DECODE_DIMENSION = 512
     private const val CACHE_FILE_NAME = "iphone_qr_latest.png"
 
     private val CENY8B_CLASS_BEFORE_SRC = Regex(
