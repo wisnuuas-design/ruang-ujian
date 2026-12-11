@@ -246,6 +246,9 @@ class ExamWebViewActivity : AppCompatActivity() {
         setupCutoutSafeTopBarInsets()
         setupReloadTouchDelegate()
         setupBackNavigationLock()
+        if (savedInstanceState == null) {
+            ExamSecurityHelper.clearWebViewSessionData(this, null)
+        }
         setupWebView()
         setupListeners()
         updateSecurityBlockerOverlay()
