@@ -180,6 +180,16 @@ class ExamWebViewActivity : AppCompatActivity() {
         dismissWebLoadingOverlay()
     }
 
+    private val domReadyPollRunnable = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed || isExitingExam || isInitialOverlayDismissed) return
+            checkDomContentReadyAndDismissOverlay(activeWebView())
+            if (!isInitialOverlayDismissed) {
+                mainHandler.postDelayed(this, DOM_READY_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
     private val clearLockTaskRequestFlag = Runnable {
         isRequestingLockTask = false
         if (ExamSecurityHelper.isLockTaskActive(this)) {
@@ -639,8 +649,8 @@ class ExamWebViewActivity : AppCompatActivity() {
                 if (newProgress in 1..99) {
                     binding.webProgressBar.visibility = View.VISIBLE
                     binding.webProgressBar.progress = newProgress
-                    if (newProgress >= 55 && !isInitialOverlayDismissed) {
-                        checkDomContentReadyAndDismissOverlay(view)
+                    if (newProgress >= 45 && !isInitialOverlayDismissed) {
+                        startDomReadyPolling()
                     }
                 } else {
                     binding.webProgressBar.visibility = View.GONE
@@ -727,7 +737,7 @@ class ExamWebViewActivity : AppCompatActivity() {
             override fun onPageCommitVisible(view: WebView?, url: String?) {
                 super.onPageCommitVisible(view, url)
                 if (view == activeWebView() && !isInitialOverlayDismissed) {
-                    checkDomContentReadyAndDismissOverlay(view)
+                    startDomReadyPolling()
                 }
             }
 
@@ -814,7 +824,21 @@ class ExamWebViewActivity : AppCompatActivity() {
                 detail: RenderProcessGoneDetail?
             ): Boolean {
                 if (view == null || isFinishing || isDestroyed) return true
-                if (view == activeWebView()) {
+                val crashedIndex = webViewTabs.indexOf(view)
+                val wasActive = (view == activeWebView())
+                (view.parent as? ViewGroup)?.removeView(view)
+                try {
+                    view.destroy()
+                } catch (_: Exception) {
+                }
+                if (crashedIndex >= 0) {
+                    val replacement = createTabWebView().apply {
+                        visibility = if (wasActive) View.VISIBLE else View.GONE
+                    }
+                    webViewTabs[crashedIndex] = replacement
+                    binding.examWebViewContainer.addView(replacement)
+                }
+                if (wasActive) {
                     showWebErrorOverlay(isNotFound = false)
                 }
                 return true
@@ -1051,7 +1075,6 @@ class ExamWebViewActivity : AppCompatActivity() {
             binding.examWebViewContainer.removeView(oldestExtraTab)
             oldestExtraTab.stopLoading()
             oldestExtraTab.clearHistory()
-            oldestExtraTab.loadUrl("about:blank")
             oldestExtraTab.destroy()
             if (activeTabIndex > 1) {
                 activeTabIndex--
@@ -1082,7 +1105,6 @@ class ExamWebViewActivity : AppCompatActivity() {
         binding.examWebViewContainer.removeView(tab)
         tab.stopLoading()
         tab.clearHistory()
-        tab.loadUrl("about:blank")
         tab.destroy()
 
         val nextIndex = when {
@@ -1140,12 +1162,20 @@ class ExamWebViewActivity : AppCompatActivity() {
     private fun showWebLoadingOverlay() {
         isInitialOverlayDismissed = false
         binding.layoutWebLoading.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(domReadyPollRunnable)
         mainHandler.removeCallbacks(overlayFallbackRunnable)
         mainHandler.postDelayed(overlayFallbackRunnable, LOADING_OVERLAY_MAX_WAIT_MS)
     }
 
+    private fun startDomReadyPolling() {
+        if (isInitialOverlayDismissed) return
+        mainHandler.removeCallbacks(domReadyPollRunnable)
+        mainHandler.post(domReadyPollRunnable)
+    }
+
     private fun dismissWebLoadingOverlay() {
         isInitialOverlayDismissed = true
+        mainHandler.removeCallbacks(domReadyPollRunnable)
         mainHandler.removeCallbacks(overlayFallbackRunnable)
         if (!isFinishing && !isDestroyed && binding.layoutWebLoading.visibility != View.GONE) {
             binding.layoutWebLoading.visibility = View.GONE
@@ -1385,7 +1415,8 @@ class ExamWebViewActivity : AppCompatActivity() {
         private const val LOCK_CHECK_INTERVAL_MS = 500L
         private const val LOCK_TASK_PROMPT_GRACE_MS = 3000L
         private const val LAYOUT_INSPECT_DELAY_MS = 500L
-        private const val LOADING_OVERLAY_MAX_WAIT_MS = 3000L
+        private const val DOM_READY_POLL_INTERVAL_MS = 200L
+        private const val LOADING_OVERLAY_MAX_WAIT_MS = 8000L
         private const val MAX_HIDDEN_TABS = 10
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

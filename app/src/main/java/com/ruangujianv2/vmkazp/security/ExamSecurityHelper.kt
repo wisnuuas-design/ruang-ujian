@@ -233,7 +233,6 @@ object ExamSecurityHelper {
             clearFormData()
             clearCache(false)
             clearSslPreferences()
-            loadUrl("about:blank")
         }
 
         try {
