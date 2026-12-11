@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.os.Looper
 import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
@@ -20,8 +19,8 @@ import com.ruangujianv2.vmkazp.data.ExamConfigManager
 import com.ruangujianv2.vmkazp.databinding.ActivityMainBinding
 import com.ruangujianv2.vmkazp.databinding.DialogExamCompletedBinding
 import com.ruangujianv2.vmkazp.databinding.DialogQrIphoneBinding
-import com.ruangujianv2.vmkazp.util.ExamWebViewWarmup
 import com.ruangujianv2.vmkazp.util.GoogleSiteQrFetcher
+import com.ruangujianv2.vmkazp.util.WebEngineWarmup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -48,7 +47,7 @@ class MainActivity : AppCompatActivity() {
         bindConfigData()
         setupListeners()
         handleExamCompletionIntent(intent)
-        scheduleWebViewEngineWarmup()
+        WebEngineWarmup.scheduleWarmup(this, configManager.getConfig().examUrl)
     }
 
     override fun onResume() {
@@ -116,16 +115,6 @@ class MainActivity : AppCompatActivity() {
             } else {
                 refreshIphoneQrFromGoogleSite(forceShowLoading = true)
             }
-        }
-    }
-
-    private fun scheduleWebViewEngineWarmup() {
-        val examUrl = configManager.getConfig().examUrl
-        Looper.myQueue().addIdleHandler {
-            if (!isFinishing && !isDestroyed) {
-                ExamWebViewWarmup.preloadExamPage(applicationContext, examUrl)
-            }
-            false
         }
     }
 

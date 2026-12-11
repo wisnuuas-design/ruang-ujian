@@ -78,9 +78,8 @@ object ExamSecurityHelper {
     }
 
     fun areSystemBarsVisible(activity: Activity): Boolean {
-        val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return true
-        return insets.isVisible(WindowInsetsCompat.Type.statusBars()) ||
-            insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+        val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return false
+        return insets.isVisible(WindowInsetsCompat.Type.statusBars())
     }
 
     fun isKeyboardVisible(activity: Activity): Boolean {
@@ -260,9 +259,17 @@ object ExamSecurityHelper {
         }
 
         try {
-            val appWebViewDir = context.getDir("webview", Context.MODE_PRIVATE)
-            if (appWebViewDir.exists()) {
-                appWebViewDir.deleteRecursively()
+            // Preserve Chromium V8 Code Cache, GPUCache, and Network Persistent State inside
+            // app_webview/ while clearing session storage directories and camera temp uploads.
+            val appWebViewDefaultDir = File(context.getDir("webview", Context.MODE_PRIVATE), "Default")
+            if (appWebViewDefaultDir.exists()) {
+                listOf("Local Storage", "Session Storage", "IndexedDB", "databases", "Service Worker")
+                    .forEach { dirName ->
+                        val target = File(appWebViewDefaultDir, dirName)
+                        if (target.exists()) {
+                            target.deleteRecursively()
+                        }
+                    }
             }
             val cameraUploadsDir = File(context.cacheDir, "camera_uploads")
             if (cameraUploadsDir.exists()) {

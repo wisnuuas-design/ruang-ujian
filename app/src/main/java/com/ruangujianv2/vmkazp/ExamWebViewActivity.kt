@@ -49,8 +49,6 @@ import com.ruangujianv2.vmkazp.databinding.DialogPinInputBinding
 import com.ruangujianv2.vmkazp.security.ExamSecurityHelper
 import com.ruangujianv2.vmkazp.util.DeviceStatusHelper
 import com.ruangujianv2.vmkazp.util.DeviceStatusSnapshot
-import com.ruangujianv2.vmkazp.util.ExamWebViewWarmup
-import com.ruangujianv2.vmkazp.util.StaticWebAssetCache
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 
@@ -83,7 +81,7 @@ class ExamWebViewActivity : AppCompatActivity() {
     private var defaultMobileUserAgent: String? = null
     private val autoAdaptedUrls = mutableSetOf<String>()
     private var pendingLayoutInspectRunnable: Runnable? = null
-    private var hasLoadedInitialExamPage = false
+    private var isInitialOverlayDismissed = false
 
     private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraPhotoUri: Uri? = null
@@ -178,6 +176,10 @@ class ExamWebViewActivity : AppCompatActivity() {
         }
     }
 
+    private val overlayFallbackRunnable = Runnable {
+        dismissWebLoadingOverlay()
+    }
+
     private val clearLockTaskRequestFlag = Runnable {
         isRequestingLockTask = false
         if (ExamSecurityHelper.isLockTaskActive(this)) {
@@ -238,9 +240,7 @@ class ExamWebViewActivity : AppCompatActivity() {
         setupListeners()
         updateSecurityBlockerOverlay()
 
-        if (!hasLoadedInitialExamPage) {
-            loadExamPage()
-        }
+        loadExamPage()
     }
 
     override fun onStart() {
@@ -374,7 +374,6 @@ class ExamWebViewActivity : AppCompatActivity() {
         if (!isChangingConfigurations) {
             ExamSecurityHelper.stopLockTaskSafely(this)
             webViewTabs.toList().forEach { tab ->
-                ExamWebViewWarmup.resetWebViewContextToApp(tab, this)
                 ExamSecurityHelper.clearWebViewSessionData(this, tab)
                 (tab.parent as? ViewGroup)?.removeView(tab)
                 tab.destroy()
@@ -574,38 +573,11 @@ class ExamWebViewActivity : AppCompatActivity() {
     }
 
     private fun setupWebView() {
-        val examUrl = configManager.getConfig().examUrl.trim()
-        val preloaded = ExamWebViewWarmup.takePreloadedWebView(this, examUrl)
         webViewTabs.clear()
-        if (preloaded != null) {
-            val preloadedView = preloaded.webView
-            binding.examWebViewContainer.removeView(binding.examWebView)
-            binding.examWebView.destroy()
-            preloadedView.layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-            binding.examWebViewContainer.addView(preloadedView)
-            webViewTabs.add(preloadedView)
-            activeTabIndex = 0
-            configureWebView(preloadedView)
-            hasLoadedInitialExamPage = true
-
-            if (preloaded.isFinished) {
-                binding.layoutWebLoading.visibility = View.GONE
-                binding.webProgressBar.visibility = View.GONE
-                if (isLiteMode && (examUrl.startsWith("http://") || examUrl.startsWith("https://"))) {
-                    scheduleLiteLayoutInspection(preloadedView, examUrl)
-                }
-            } else {
-                binding.layoutWebLoading.visibility = View.VISIBLE
-            }
-        } else {
-            webViewTabs.add(binding.examWebView)
-            activeTabIndex = 0
-            configureWebView(binding.examWebView)
-            binding.layoutWebLoading.visibility = View.VISIBLE
-        }
+        webViewTabs.add(binding.examWebView)
+        activeTabIndex = 0
+        configureWebView(binding.examWebView)
+        binding.layoutWebLoading.visibility = View.VISIBLE
     }
 
     @Suppress("DEPRECATION")
@@ -635,7 +607,7 @@ class ExamWebViewActivity : AppCompatActivity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                safeBrowsingEnabled = true
+                safeBrowsingEnabled = false
             }
 
             if (isLiteMode) {
@@ -667,10 +639,13 @@ class ExamWebViewActivity : AppCompatActivity() {
                 if (newProgress in 1..99) {
                     binding.webProgressBar.visibility = View.VISIBLE
                     binding.webProgressBar.progress = newProgress
+                    if (newProgress >= 55 && !isInitialOverlayDismissed) {
+                        checkDomContentReadyAndDismissOverlay(view)
+                    }
                 } else {
                     binding.webProgressBar.visibility = View.GONE
                     if (newProgress >= 100) {
-                        binding.layoutWebLoading.visibility = View.GONE
+                        dismissWebLoadingOverlay()
                     }
                 }
             }
@@ -728,13 +703,6 @@ class ExamWebViewActivity : AppCompatActivity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): WebResourceResponse? {
-                return StaticWebAssetCache.interceptIfEligible(applicationContext, request)
-            }
-
             @Deprecated("Deprecated in Java")
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 return handleUrlNavigation(view, url)
@@ -756,6 +724,13 @@ class ExamWebViewActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                super.onPageCommitVisible(view, url)
+                if (view == activeWebView() && !isInitialOverlayDismissed) {
+                    checkDomContentReadyAndDismissOverlay(view)
+                }
+            }
+
             override fun onReceivedHttpError(
                 view: WebView?,
                 request: WebResourceRequest?,
@@ -769,7 +744,7 @@ class ExamWebViewActivity : AppCompatActivity() {
                     val code = errorResponse?.statusCode ?: 0
                     val requestUrl = request.url?.toString().orEmpty()
                     if (isLiteMode &&
-                        (code == 403 || code == 404 || code == 406 || code == 415 || code >= 500) &&
+                        (code == 403 || code == 406 || code == 415) &&
                         requestUrl.isNotBlank() &&
                         autoAdaptedUrls.add(requestUrl)
                     ) {
@@ -822,15 +797,9 @@ class ExamWebViewActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        CookieManager.getInstance().flush()
-                    }
-                } catch (_: Exception) {
-                }
                 if (view == activeWebView()) {
                     binding.webProgressBar.visibility = View.GONE
-                    binding.layoutWebLoading.visibility = View.GONE
+                    dismissWebLoadingOverlay()
                     val finishedUrl = url?.trim().orEmpty()
                     if (isLiteMode &&
                         (finishedUrl.startsWith("http://") || finishedUrl.startsWith("https://"))
@@ -1168,8 +1137,32 @@ class ExamWebViewActivity : AppCompatActivity() {
         return scheme == "http" || scheme == "https"
     }
 
+    private fun showWebLoadingOverlay() {
+        isInitialOverlayDismissed = false
+        binding.layoutWebLoading.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(overlayFallbackRunnable)
+        mainHandler.postDelayed(overlayFallbackRunnable, LOADING_OVERLAY_MAX_WAIT_MS)
+    }
+
+    private fun dismissWebLoadingOverlay() {
+        isInitialOverlayDismissed = true
+        mainHandler.removeCallbacks(overlayFallbackRunnable)
+        if (!isFinishing && !isDestroyed && binding.layoutWebLoading.visibility != View.GONE) {
+            binding.layoutWebLoading.visibility = View.GONE
+        }
+    }
+
+    private fun checkDomContentReadyAndDismissOverlay(view: WebView?) {
+        if (view == null || view != activeWebView() || isInitialOverlayDismissed) return
+        view.evaluateJavascript(DOM_READY_CHECK_JS) { result ->
+            if (!isFinishing && !isDestroyed && result?.contains("ready") == true) {
+                dismissWebLoadingOverlay()
+            }
+        }
+    }
+
     private fun showWebErrorOverlay(isNotFound: Boolean) {
-        binding.layoutWebLoading.visibility = View.GONE
+        dismissWebLoadingOverlay()
         if (isNotFound) {
             binding.tvWebErrorTitle.setText(R.string.exam_error_not_found_title)
             binding.tvWebErrorDesc.setText(R.string.exam_error_not_found_desc)
@@ -1194,7 +1187,7 @@ class ExamWebViewActivity : AppCompatActivity() {
 
     private fun reloadActiveWebView() {
         binding.layoutWebError.visibility = View.GONE
-        binding.layoutWebLoading.visibility = View.VISIBLE
+        showWebLoadingOverlay()
         val current = activeWebView()
         val currentUrl = current.url?.trim()
         if (currentUrl.isNullOrBlank() || currentUrl == "about:blank") {
@@ -1233,7 +1226,12 @@ class ExamWebViewActivity : AppCompatActivity() {
         webViewTabs.forEach { tab ->
             applyBrowserModeSettings(tab)
         }
-        reloadActiveWebView()
+        binding.layoutWebError.visibility = View.GONE
+        showWebLoadingOverlay()
+        val current = activeWebView()
+        val targetUrl = current.url?.trim()?.takeIf { it.isNotBlank() && it != "about:blank" }
+            ?: configManager.getConfig().examUrl.trim()
+        current.loadUrl(targetUrl)
     }
 
     private fun setupListeners() {
@@ -1265,6 +1263,7 @@ class ExamWebViewActivity : AppCompatActivity() {
 
     private fun loadExamPage() {
         binding.layoutWebError.visibility = View.GONE
+        showWebLoadingOverlay()
         val examUrl = configManager.getConfig().examUrl.trim()
         activeWebView().loadUrl(examUrl)
     }
@@ -1367,10 +1366,8 @@ class ExamWebViewActivity : AppCompatActivity() {
     private fun finishExamAndClearCache() {
         mainHandler.removeCallbacksAndMessages(null)
         deliverFileChooserResult(null)
-        ExamWebViewWarmup.release()
         ExamSecurityHelper.stopLockTaskSafely(this)
         webViewTabs.toList().forEach { tab ->
-            ExamWebViewWarmup.resetWebViewContextToApp(tab, this)
             ExamSecurityHelper.clearWebViewSessionData(this, tab)
         }
 
@@ -1388,15 +1385,21 @@ class ExamWebViewActivity : AppCompatActivity() {
         private const val LOCK_CHECK_INTERVAL_MS = 500L
         private const val LOCK_TASK_PROMPT_GRACE_MS = 3000L
         private const val LAYOUT_INSPECT_DELAY_MS = 500L
+        private const val LOADING_OVERLAY_MAX_WAIT_MS = 3000L
         private const val MAX_HIDDEN_TABS = 10
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val DOM_READY_CHECK_JS =
+            "(function(){try{var r=document.getElementById('root');if(r&&r.childElementCount>0)return 'ready';var b=document.body;if(b&&(b.querySelector('input,button,form,h1,h2,img')||(b.innerText&&b.innerText.trim().length>10)))return 'ready';}catch(e){}return 'pending';})();"
         private const val AUTO_LAYOUT_INSPECT_JS = """
             (function() {
                 try {
                     var vw = window.innerWidth || document.documentElement.clientWidth || 0;
                     if (vw <= 0) return 'ok';
+                    var vp = document.querySelector('meta[name="viewport"]');
+                    var hasDeviceViewport = vp && /width\s*=\s*device-width/i.test(vp.getAttribute('content') || '');
                     var sw = document.documentElement ? document.documentElement.scrollWidth : 0;
+                    if (hasDeviceViewport && sw <= vw * 1.15) return 'ok';
                     if (sw > vw + 24) return 'overflow';
 
                     var imgs = document.querySelectorAll('img');
