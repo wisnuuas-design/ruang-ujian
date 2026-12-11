@@ -3,13 +3,23 @@
     <string name="app_name">Ruang Ujian</string>
 
     <!-- Exam URL -->
-    <string name="default_exam_url">https://sites.google.com/view/cbtonlinesmkbk/untitled-page</string>
+    <string name="default_exam_url">https://sites.google.com/view/cbt-sekolah-kita/untitled-page</string>
 
     <!-- Main Screen -->
     <string name="main_badge_secure">MODE UJIAN AMAN</string>
     <string name="main_subtitle_hint">Pastikan perangkat siap sebelum memulai sesi ujian.</string>
     <string name="btn_student_exam">Peserta Ujian</string>
     <string name="cd_school_logo">Logo</string>
+    <string name="qr_iphone_badge">KHUSUS iPHONE</string>
+    <string name="qr_iphone_title">Ujian via iPhone</string>
+    <string name="qr_iphone_seb_required">Wajib Menggunakan SEB</string>
+    <string name="qr_iphone_desc">Pindai QR untuk membuka ujian melalui Safe Exam Browser.</string>
+    <string name="qr_iphone_tap_zoom">Ketuk untuk perbesar QR</string>
+    <string name="qr_iphone_dialog_title">QR Code Ujian iPhone</string>
+    <string name="qr_iphone_dialog_desc">Arahkan kamera iPhone ke QR Code ini dan pastikan ujian dibuka melalui Safe Exam Browser (SEB).</string>
+    <string name="qr_iphone_url_caption">sites.google.com/view/qrcode-iphone/halaman-muka</string>
+    <string name="cd_qr_iphone_seb">QR Code ujian khusus iPhone wajib Safe Exam Browser</string>
+    <string name="btn_close">Tutup</string>
     <string name="footer_credit">create by MAHIKA TECH</string>
 
     <!-- Terms & Readiness Screen -->

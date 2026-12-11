@@ -13,7 +13,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.ruangujianv2.vmkazp"
+    applicationId = "com.mahikatech.ruangujian.q7w9k4x2"
     minSdk = 21
     targetSdk = 36
     versionCode = 2

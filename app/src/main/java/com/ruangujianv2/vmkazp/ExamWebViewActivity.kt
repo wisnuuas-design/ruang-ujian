@@ -79,6 +79,7 @@ class ExamWebViewActivity : AppCompatActivity() {
     private var hasUsedCameraInSession = false
     private var defaultMobileUserAgent: String? = null
     private val autoAdaptedUrls = mutableSetOf<String>()
+    private var pendingLayoutInspectRunnable: Runnable? = null
 
     private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraPhotoUri: Uri? = null
@@ -353,6 +354,7 @@ class ExamWebViewActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        pendingLayoutInspectRunnable = null
         mainHandler.removeCallbacksAndMessages(null)
         deliverFileChooserResult(null)
         (pendingCameraAction as? PendingCameraAction.WebRtcPermission)?.request?.deny()
@@ -700,6 +702,8 @@ class ExamWebViewActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 if (view == activeWebView()) {
+                    pendingLayoutInspectRunnable?.let { mainHandler.removeCallbacks(it) }
+                    pendingLayoutInspectRunnable = null
                     binding.layoutWebError.visibility = View.GONE
                 }
             }
@@ -778,6 +782,12 @@ class ExamWebViewActivity : AppCompatActivity() {
                 }
                 if (view == activeWebView()) {
                     binding.webProgressBar.visibility = View.GONE
+                    val finishedUrl = url?.trim().orEmpty()
+                    if (isLiteMode &&
+                        (finishedUrl.startsWith("http://") || finishedUrl.startsWith("https://"))
+                    ) {
+                        scheduleLiteLayoutInspection(view, finishedUrl)
+                    }
                 }
             }
         }
@@ -1132,6 +1142,29 @@ class ExamWebViewActivity : AppCompatActivity() {
         }
     }
 
+    private fun scheduleLiteLayoutInspection(webView: WebView, pageUrl: String) {
+        pendingLayoutInspectRunnable?.let { mainHandler.removeCallbacks(it) }
+        val inspectRunnable = Runnable {
+            pendingLayoutInspectRunnable = null
+            if (isFinishing || isDestroyed || isExitingExam) return@Runnable
+            if (webView != activeWebView() || !isLiteMode) return@Runnable
+
+            webView.evaluateJavascript(AUTO_LAYOUT_INSPECT_JS) { rawResult ->
+                if (isFinishing || isDestroyed || isExitingExam) return@evaluateJavascript
+                val result = rawResult?.trim()?.removeSurrounding("\"")
+                if ((result == "clipped" || result == "overflow") &&
+                    webView == activeWebView() &&
+                    isLiteMode &&
+                    autoAdaptedUrls.add(pageUrl)
+                ) {
+                    adaptToFullModeAndReload()
+                }
+            }
+        }
+        pendingLayoutInspectRunnable = inspectRunnable
+        mainHandler.postDelayed(inspectRunnable, LAYOUT_INSPECT_DELAY_MS)
+    }
+
     private fun adaptToFullModeAndReload() {
         if (!isLiteMode) return
         isLiteMode = false
@@ -1290,8 +1323,56 @@ class ExamWebViewActivity : AppCompatActivity() {
         private const val HONESTY_BANNER_DURATION_MS = 2500L
         private const val LOCK_CHECK_INTERVAL_MS = 250L
         private const val LOCK_TASK_PROMPT_GRACE_MS = 3000L
+        private const val LAYOUT_INSPECT_DELAY_MS = 350L
         private const val MAX_HIDDEN_TABS = 10
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val AUTO_LAYOUT_INSPECT_JS = """
+            (function() {
+                try {
+                    var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+                    if (vw <= 0) return 'ok';
+                    var sw = Math.max(
+                        document.documentElement ? document.documentElement.scrollWidth : 0,
+                        document.body ? document.body.scrollWidth : 0
+                    );
+                    if (sw > vw + 16) return 'overflow';
+
+                    var imgs = document.querySelectorAll('img');
+                    for (var i = 0; i < imgs.length; i++) {
+                        var img = imgs[i];
+                        var rect = img.getBoundingClientRect();
+                        if (rect.width <= 0 || rect.height <= 0) continue;
+                        var isSmall = img.naturalWidth > 0 && img.naturalWidth <= 160 && rect.width <= 160;
+                        if (rect.right > vw + 6 || rect.left < -6) {
+                            return 'clipped';
+                        }
+                        if (!isSmall) {
+                            var p = img.parentElement;
+                            for (var d = 0; d < 4 && p; d++, p = p.parentElement) {
+                                var style = window.getComputedStyle(p);
+                                if (style && (style.overflowX === 'hidden' || style.overflowX === 'clip')) {
+                                    var pr = p.getBoundingClientRect();
+                                    if (rect.right > pr.right + 6 || rect.left < pr.left - 6 || p.scrollWidth > p.clientWidth + 12) {
+                                        return 'clipped';
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    var frames = document.querySelectorAll('iframe');
+                    for (var j = 0; j < frames.length; j++) {
+                        var fr = frames[j].getBoundingClientRect();
+                        if (fr.width > 0 && fr.height > 0 && (fr.right > vw + 8 || fr.left < -8)) {
+                            return 'overflow';
+                        }
+                    }
+                    return 'ok';
+                } catch (e) {
+                    return 'ok';
+                }
+            })();
+        """
     }
 }

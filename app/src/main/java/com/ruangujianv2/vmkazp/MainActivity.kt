@@ -13,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.ruangujianv2.vmkazp.data.ExamConfigManager
 import com.ruangujianv2.vmkazp.databinding.ActivityMainBinding
 import com.ruangujianv2.vmkazp.databinding.DialogExamCompletedBinding
+import com.ruangujianv2.vmkazp.databinding.DialogQrIphoneBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class MainActivity : AppCompatActivity() {
@@ -20,6 +21,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var configManager: ExamConfigManager
     private var completionDialog: AlertDialog? = null
+    private var qrDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +46,8 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         completionDialog?.dismiss()
         completionDialog = null
+        qrDialog?.dismiss()
+        qrDialog = null
         super.onDestroy()
     }
 
@@ -78,6 +82,9 @@ class MainActivity : AppCompatActivity() {
         binding.btnStudentExam.setOnClickListener {
             startActivity(Intent(this, TermsActivity::class.java))
         }
+        binding.cardIphoneQr.setOnClickListener {
+            showIphoneQrDialog()
+        }
     }
 
     private fun handleExamCompletionIntent(intent: Intent?) {
@@ -104,6 +111,26 @@ class MainActivity : AppCompatActivity() {
         }
 
         completionDialog = dialog
+        dialog.show()
+    }
+
+    private fun showIphoneQrDialog() {
+        if (isFinishing || isDestroyed) return
+        qrDialog?.dismiss()
+
+        val dialogBinding = DialogQrIphoneBinding.inflate(LayoutInflater.from(this))
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .setCancelable(true)
+            .create()
+
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        dialogBinding.btnCloseQrDialog.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        qrDialog = dialog
         dialog.show()
     }
 
