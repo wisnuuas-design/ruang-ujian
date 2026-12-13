@@ -1,0 +1,32 @@
+name: Build & Validate AAB with Bundletool
+
+on:
+  push:
+    branches: [ "main" ] # Berjalan otomatis saat ada push ke branch main
+  workflow_dispatch:    # Memungkinkan Anda menjalankannya secara manual dari tab Actions
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Kode
+        uses: actions/checkout@v4
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Bundletool
+        uses: amyu/setup-bundletool@v1.1 # Otomatis mengunduh bundletool versi terbaru
+
+      - name: Beri Izin Eksekusi Gradle
+        run: chmod +x gradlew
+
+      - name: Build File AAB (Release)
+        run: ./gradlew bundleRelease
+
+      - name: Validasi AAB dengan Bundletool
+        run: bundletool validate --bundle=app/build/outputs/bundle/release/app-release.aab
