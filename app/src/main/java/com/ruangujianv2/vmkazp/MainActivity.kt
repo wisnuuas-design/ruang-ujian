@@ -20,7 +20,6 @@ import com.ruangujianv2.vmkazp.databinding.ActivityMainBinding
 import com.ruangujianv2.vmkazp.databinding.DialogExamCompletedBinding
 import com.ruangujianv2.vmkazp.databinding.DialogQrIphoneBinding
 import com.ruangujianv2.vmkazp.util.GoogleSiteQrFetcher
-import com.ruangujianv2.vmkazp.util.WebEngineWarmup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -47,7 +46,6 @@ class MainActivity : AppCompatActivity() {
         bindConfigData()
         setupListeners()
         handleExamCompletionIntent(intent)
-        WebEngineWarmup.scheduleWarmup(this, configManager.getConfig().examUrl)
     }
 
     override fun onResume() {

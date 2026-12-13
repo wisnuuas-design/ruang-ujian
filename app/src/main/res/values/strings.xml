@@ -19,7 +19,6 @@
     <string name="qr_iphone_source_url">https://sites.google.com/view/qrcode-iphone/halaman-muka</string>
     <string name="qr_iphone_dialog_title">QR Code Ujian iPhone</string>
     <string name="qr_iphone_dialog_desc">Arahkan kamera iPhone ke QR Code ini dan pastikan ujian dibuka melalui Safe Exam Browser (SEB).</string>
-    <string name="qr_iphone_url_caption">sites.google.com/view/qrcode-iphone/halaman-muka</string>
     <string name="cd_qr_iphone_seb">QR Code ujian khusus iPhone wajib Safe Exam Browser</string>
     <string name="btn_refresh_qr">Perbarui QR</string>
     <string name="btn_close">Tutup</string>

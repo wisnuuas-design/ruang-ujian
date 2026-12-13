@@ -2,8 +2,8 @@ name: Build & Validate AAB with Bundletool
 
 on:
   push:
-    branches: [ "main" ] # Berjalan otomatis saat ada push ke branch main
-  workflow_dispatch:    # Memungkinkan Anda menjalankannya secara manual dari tab Actions
+    branches: [ "main", "master" ] # Berjalan otomatis saat ada push ke branch main/master
+  workflow_dispatch:              # Memungkinkan Anda menjalankannya secara manual dari tab Actions
 
 jobs:
   build-and-validate:
@@ -22,11 +22,43 @@ jobs:
       - name: Setup Bundletool
         uses: amyu/setup-bundletool@v1.1 # Otomatis mengunduh bundletool versi terbaru
 
+      - name: Siapkan Keystore Release untuk Validasi
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            printf '%s\n' "$KEYSTORE_BASE64" | grep -v '^-----' | tr -d '\n\r ' | base64 -d > "$KEYSTORE_FILE"
+            keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias upload >/dev/null
+            {
+              echo "STORE_PASSWORD=$STORE_PASSWORD"
+              echo "KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            TEMP_PASS="tempvalidate123"
+            keytool -genkeypair -v -keystore "$KEYSTORE_FILE" \
+              -storepass "$TEMP_PASS" -alias upload -keypass "$TEMP_PASS" \
+              -keyalg RSA -keysize 2048 -validity 1 \
+              -dname "CN=CI Validation,O=RuangUjian,C=ID" >/dev/null 2>&1
+            {
+              echo "STORE_PASSWORD=$TEMP_PASS"
+              echo "KEY_PASSWORD=$TEMP_PASS"
+            } >> "$GITHUB_ENV"
+            echo "### Catatan: Validasi AAB memakai keystore sementara (isi Secrets KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD untuk build rilis Play Store)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+
       - name: Beri Izin Eksekusi Gradle
         run: chmod +x gradlew
 
       - name: Build File AAB (Release)
-        run: ./gradlew bundleRelease
+        run: ./gradlew bundleRelease --no-daemon --no-configuration-cache
 
       - name: Validasi AAB dengan Bundletool
         run: bundletool validate --bundle=app/build/outputs/bundle/release/app-release.aab
+
+      - name: Bersihkan Keystore Sementara
+        if: always()
+        run: rm -f "${{ github.workspace }}/my-upload-key.jks"
